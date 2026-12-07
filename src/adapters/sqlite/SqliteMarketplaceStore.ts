@@ -4,9 +4,11 @@ import path from 'node:path';
 import type { MarketplaceStore } from '../../domain/ports';
 import type {
   CustomerProfile,
+  FeedbackNote,
   HistoricalSalesRecord,
   Reservation,
   SurplusLot,
+  UserAccount,
   Vendor,
 } from '../../domain/types';
 
@@ -23,10 +25,6 @@ interface SqliteDb {
 
 const require = createRequire(import.meta.url);
 
-/**
- * SQLite persistence adapter implementing the domain MarketplaceStore interface.
- * Uses Node 22 built-in `node:sqlite` with JSON document columns for clean schema evolution.
- */
 export class SqliteMarketplaceStore implements MarketplaceStore {
   private readonly db: SqliteDb;
 
@@ -43,6 +41,11 @@ export class SqliteMarketplaceStore implements MarketplaceStore {
 
   private initSchema(): void {
     this.db.exec(`
+      CREATE TABLE IF NOT EXISTS accounts (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        payload TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS vendors (
         id TEXT PRIMARY KEY,
         payload TEXT NOT NULL
@@ -66,7 +69,34 @@ export class SqliteMarketplaceStore implements MarketplaceStore {
         vendor_id TEXT NOT NULL,
         payload TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS feedback (
+        id TEXT PRIMARY KEY,
+        payload TEXT NOT NULL
+      );
     `);
+  }
+
+  listAccounts(): UserAccount[] {
+    const rows = this.db.prepare('SELECT payload FROM accounts').all();
+    return rows.map(r => JSON.parse(String(r.payload)) as UserAccount);
+  }
+
+  getAccountById(accountId: string): UserAccount | undefined {
+    const row = this.db.prepare('SELECT payload FROM accounts WHERE id = ?').get(accountId);
+    return row ? (JSON.parse(String(row.payload)) as UserAccount) : undefined;
+  }
+
+  getAccountByEmail(email: string): UserAccount | undefined {
+    const row = this.db
+      .prepare('SELECT payload FROM accounts WHERE LOWER(email) = LOWER(?)')
+      .get(email.trim());
+    return row ? (JSON.parse(String(row.payload)) as UserAccount) : undefined;
+  }
+
+  saveAccount(account: UserAccount): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO accounts (id, email, payload) VALUES (?, ?, ?)')
+      .run(account.id, account.email.toLowerCase(), JSON.stringify(account));
   }
 
   listVendors(): Vendor[] {
@@ -158,5 +188,18 @@ export class SqliteMarketplaceStore implements MarketplaceStore {
     this.db
       .prepare('INSERT OR REPLACE INTO sales_history (id, vendor_id, payload) VALUES (?, ?, ?)')
       .run(record.id, record.vendorId, JSON.stringify(record));
+  }
+
+  listFeedback(): FeedbackNote[] {
+    const rows = this.db.prepare('SELECT payload FROM feedback').all();
+    return rows
+      .map(r => JSON.parse(String(r.payload)) as FeedbackNote)
+      .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+  }
+
+  saveFeedback(note: FeedbackNote): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO feedback (id, payload) VALUES (?, ?)')
+      .run(note.id, JSON.stringify(note));
   }
 }

@@ -1,27 +1,44 @@
 'use client';
 
 import React from 'react';
-import { Clock3, RefreshCw, Shield, ShoppingBag, Store } from 'lucide-react';
+import { Clock3, LogOut, MessageSquarePlus, RefreshCw } from 'lucide-react';
 import type { MarketplaceSnapshot } from '@/application/marketplaceService';
 import type { FoodCategory } from '@/domain/types';
 import { AdminDashboard } from './AdminDashboard';
+import { AuthScreen } from './AuthScreen';
 import { BusinessDashboard } from './BusinessDashboard';
 import { CustomerDashboard } from './CustomerDashboard';
 import { formatMoney } from './format';
 
-type RoleTab = 'customer' | 'business' | 'admin';
-
-export function ClosingTimeApp({ initialSnapshot }: { initialSnapshot: MarketplaceSnapshot }) {
-  const [snapshot, setSnapshot] = React.useState<MarketplaceSnapshot>(initialSnapshot);
-  const [role, setRole] = React.useState<RoleTab>('customer');
+export function SaveBiteApp({
+  initialSnapshot,
+}: {
+  initialSnapshot: MarketplaceSnapshot | null;
+}) {
+  const [snapshot, setSnapshot] = React.useState<MarketplaceSnapshot | null>(initialSnapshot);
   const [busy, setBusy] = React.useState(false);
   const [banner, setBanner] = React.useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [showFeedback, setShowFeedback] = React.useState(false);
+  const [rating, setRating] = React.useState(5);
+  const [comment, setComment] = React.useState('');
 
   async function refreshSnapshot() {
     const res = await fetch('/api/marketplace', { cache: 'no-store' });
+    if (res.status === 401) {
+      setSnapshot(null);
+      return;
+    }
     if (res.ok) {
       setSnapshot((await res.json()) as MarketplaceSnapshot);
     }
+  }
+
+  async function handleLogout() {
+    setBusy(true);
+    await fetch('/api/auth/logout', { method: 'POST' });
+    setSnapshot(null);
+    setBanner(null);
+    setBusy(false);
   }
 
   async function runAction(url: string, body: unknown, successText: string) {
@@ -49,6 +66,12 @@ export function ClosingTimeApp({ initialSnapshot }: { initialSnapshot: Marketpla
     }
   }
 
+  if (!snapshot) {
+    return <AuthScreen onAuthenticated={refreshSnapshot} />;
+  }
+
+  const { currentAccount } = snapshot;
+
   return (
     <div className="min-h-screen bg-[#faf9f6]">
       <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur-xs">
@@ -63,43 +86,35 @@ export function ClosingTimeApp({ initialSnapshot }: { initialSnapshot: Marketpla
             </div>
           </div>
 
-          <nav className="flex items-center gap-1.5 rounded-xl bg-zinc-100 p-1">
-            <button
-              onClick={() => setRole('customer')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                role === 'customer' ? 'bg-white text-emerald-900 shadow-2xs' : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-            >
-              <ShoppingBag className="h-3.5 w-3.5" /> Customer
-            </button>
-            <button
-              onClick={() => setRole('business')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                role === 'business' ? 'bg-white text-emerald-900 shadow-2xs' : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-            >
-              <Store className="h-3.5 w-3.5" /> Business
-            </button>
-            <button
-              onClick={() => setRole('admin')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                role === 'admin' ? 'bg-white text-emerald-900 shadow-2xs' : 'text-zinc-600 hover:text-zinc-900'
-              }`}
-            >
-              <Shield className="h-3.5 w-3.5" /> Admin
-            </button>
-          </nav>
-
-          <div className="flex items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <span className="hidden rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-800 sm:inline-flex">
-              {snapshot.metrics.totalFoodSavedKg} kg saved • {formatMoney(snapshot.metrics.totalRevenueRecoveredCents)} recovered
+              {snapshot.metrics.totalFoodSavedKg} kg saved •{' '}
+              {formatMoney(snapshot.metrics.totalRevenueRecoveredCents)} recovered
             </span>
+            <span className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 font-semibold text-zinc-800">
+              {currentAccount.name} ({currentAccount.role})
+            </span>
+            {currentAccount.role !== 'Admin' && (
+              <button
+                onClick={() => setShowFeedback(v => !v)}
+                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                <MessageSquarePlus className="h-3.5 w-3.5" /> Feedback
+              </button>
+            )}
             <button
               onClick={() => refreshSnapshot()}
               title="Refresh data"
               className="rounded-lg border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-50"
             >
               <RefreshCw className="h-3.5 w-3.5" />
+            </button>
+            <button
+              disabled={busy}
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 font-semibold text-zinc-700 hover:bg-zinc-50"
+            >
+              <LogOut className="h-3.5 w-3.5" /> Sign Out
             </button>
           </div>
         </div>
@@ -121,25 +136,72 @@ export function ClosingTimeApp({ initialSnapshot }: { initialSnapshot: Marketpla
           </div>
         )}
 
-        {role === 'customer' && (
+        {showFeedback && (
+          <form
+            onSubmit={async e => {
+              e.preventDefault();
+              await runAction('/api/feedback', { rating, comment }, 'Feedback recorded — thank you!');
+              setComment('');
+              setShowFeedback(false);
+            }}
+            className="mb-6 flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center"
+          >
+            <select
+              aria-label="Rating"
+              value={rating}
+              onChange={e => setRating(Number(e.target.value))}
+              className="rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold"
+            >
+              {[5, 4, 3, 2, 1].map(r => (
+                <option key={r} value={r}>
+                  {r} / 5 Stars
+                </option>
+              ))}
+            </select>
+            <input
+              required
+              minLength={4}
+              value={comment}
+              onChange={e => setComment(e.target.value)}
+              placeholder="Share feedback on pricing, pickup experience, or listings..."
+              className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+            >
+              Submit
+            </button>
+          </form>
+        )}
+
+        {currentAccount.role === 'Customer' && (
           <CustomerDashboard
             snapshot={snapshot}
             busy={busy}
             onReserve={(lotId, units) =>
-              runAction('/api/reservations', { lotId, customerId: snapshot.customer.id, units }, 'Reservation confirmed & QR pass generated!')
+              runAction(
+                '/api/reservations',
+                { lotId, units },
+                'Reservation confirmed & QR pass generated!',
+              )
             }
             onCancel={reservationId =>
-              runAction('/api/reservations/cancel', { reservationId }, 'Reservation cancelled and units restored.')
+              runAction(
+                '/api/reservations/cancel',
+                { reservationId },
+                'Reservation cancelled and units restored.',
+              )
             }
           />
         )}
 
-        {role === 'business' && (
+        {currentAccount.role === 'Business' && (
           <BusinessDashboard
             snapshot={snapshot}
             busy={busy}
             onPublishLot={(input: {
-              vendorId: string;
               title: string;
               description: string;
               foodCategory: FoodCategory;
@@ -151,7 +213,7 @@ export function ClosingTimeApp({ initialSnapshot }: { initialSnapshot: Marketpla
               expiryBufferMins: number;
             }) => runAction('/api/lots', input, 'Surplus lot published to marketplace!')}
             onApplyRecommendedPrice={lotId =>
-              runAction('/api/lots/reprice', { lotId }, 'Applied AI dynamic markdown price.')
+              runAction('/api/lots/reprice', { lotId }, 'Applied suggested dynamic price.')
             }
             onDonateLot={(lotId, ngoName) =>
               runAction('/api/lots/donate', { lotId, ngoName }, `Lot routed to ${ngoName}.`)
@@ -162,7 +224,7 @@ export function ClosingTimeApp({ initialSnapshot }: { initialSnapshot: Marketpla
           />
         )}
 
-        {role === 'admin' && <AdminDashboard snapshot={snapshot} />}
+        {currentAccount.role === 'Admin' && <AdminDashboard snapshot={snapshot} />}
       </main>
     </div>
   );

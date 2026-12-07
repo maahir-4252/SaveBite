@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { FoodCategory } from '../../domain/types';
+import type { FoodCategory, VendorCategory } from '../../domain/types';
 
 const foodCategorySchema: z.ZodType<FoodCategory> = z.enum([
   'Pastries',
@@ -9,8 +9,40 @@ const foodCategorySchema: z.ZodType<FoodCategory> = z.enum([
   'Beverages',
 ]);
 
+const vendorCategorySchema: z.ZodType<VendorCategory> = z.enum([
+  'Bakery',
+  'Restaurant',
+  'Cafe',
+  'Supermarket',
+  'CloudKitchen',
+]);
+
+export const registerInputSchema = z.discriminatedUnion('role', [
+  z.object({
+    role: z.literal('Customer'),
+    name: z.string().trim().min(2).max(60),
+    email: z.string().trim().email().max(120),
+    password: z.string().min(6).max(100),
+    preferredCategories: z.array(foodCategorySchema).default(['Pastries', 'Meals']),
+  }),
+  z.object({
+    role: z.literal('Business'),
+    name: z.string().trim().min(2).max(60),
+    email: z.string().trim().email().max(120),
+    password: z.string().min(6).max(100),
+    vendorName: z.string().trim().min(2).max(80),
+    vendorCategory: vendorCategorySchema,
+    neighborhood: z.string().trim().min(2).max(60),
+  }),
+]);
+
+export const loginInputSchema = z.object({
+  email: z.string().trim().email().max(120),
+  password: z.string().min(1).max(100),
+});
+
 export const publishLotInputSchema = z.object({
-  vendorId: z.string().min(1),
+  vendorId: z.string().optional(),
   title: z.string().trim().min(3).max(80),
   description: z.string().trim().min(5).max(240),
   foodCategory: foodCategorySchema,
@@ -25,7 +57,6 @@ export const publishLotInputSchema = z.object({
 
 export const reserveLotInputSchema = z.object({
   lotId: z.string().min(1),
-  customerId: z.string().min(1).default('cust_maya'),
   units: z.coerce.number().int().positive().max(20),
 });
 
@@ -44,4 +75,9 @@ export const lotIdInputSchema = z.object({
 
 export const reservationIdInputSchema = z.object({
   reservationId: z.string().min(1),
+});
+
+export const feedbackInputSchema = z.object({
+  rating: z.coerce.number().int().min(1).max(5),
+  comment: z.string().trim().min(4).max(300),
 });

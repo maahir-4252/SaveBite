@@ -1,9 +1,11 @@
-import type { MarketplaceStore } from '../../domain/ports';
+import type { MarketplaceStore, PasswordHasher } from '../../domain/ports';
 import type {
   CustomerProfile,
+  FeedbackNote,
   HistoricalSalesRecord,
   Reservation,
   SurplusLot,
+  UserAccount,
   Vendor,
 } from '../../domain/types';
 
@@ -11,8 +13,12 @@ function addMinutesIso(base: Date, mins: number): string {
   return new Date(base.getTime() + mins * 60_000).toISOString();
 }
 
-export function seedMarketplaceStore(store: MarketplaceStore, now: Date): void {
-  if (store.listVendors().length > 0) {
+export function seedMarketplaceStore(
+  store: MarketplaceStore,
+  now: Date,
+  hasher: PasswordHasher,
+): void {
+  if (store.listVendors().length > 0 && store.listAccounts().length > 0) {
     return;
   }
 
@@ -83,6 +89,50 @@ export function seedMarketplaceStore(store: MarketplaceStore, now: Date): void {
   };
   store.saveCustomer(customer);
 
+  const demoPasswordHash = hasher.hash('savebite123');
+  const seededAccounts: UserAccount[] = [
+    {
+      id: 'acc_maya',
+      name: 'Maya Patel',
+      email: 'maya@savebite.local',
+      passwordHash: demoPasswordHash,
+      createdAtIso: addMinutesIso(now, -4320),
+      role: 'Customer',
+      customerId: 'cust_maya',
+    },
+    {
+      id: 'acc_hearth',
+      name: 'Rohan Mehta (Hearth & Crumb)',
+      email: 'hearth@savebite.local',
+      passwordHash: demoPasswordHash,
+      createdAtIso: addMinutesIso(now, -4320),
+      role: 'Business',
+      vendorId: 'vnd_hearth',
+    },
+    {
+      id: 'acc_saffron',
+      name: 'Kavya Nair (Saffron Cloud Kitchen)',
+      email: 'saffron@savebite.local',
+      passwordHash: demoPasswordHash,
+      createdAtIso: addMinutesIso(now, -4320),
+      role: 'Business',
+      vendorId: 'vnd_saffron',
+    },
+    {
+      id: 'acc_admin',
+      name: 'SaveBite Operations Admin',
+      email: 'admin@savebite.local',
+      passwordHash: demoPasswordHash,
+      createdAtIso: addMinutesIso(now, -4320),
+      role: 'Admin',
+    },
+  ];
+  for (const acc of seededAccounts) {
+    if (!store.getAccountByEmail(acc.email)) {
+      store.saveAccount(acc);
+    }
+  }
+
   const lots: SurplusLot[] = [
     {
       id: 'lot_sourdough',
@@ -90,7 +140,8 @@ export function seedMarketplaceStore(store: MarketplaceStore, now: Date): void {
       vendorName: 'Hearth & Crumb Bakery',
       vendorCategory: 'Bakery',
       title: 'Artisan Sourdough & Croissant Surprise Box',
-      description: '2 country sourdough loaves, 3 butter croissants, and 2 cinnamon knots baked this morning.',
+      description:
+        '2 country sourdough loaves, 3 butter croissants, and 2 cinnamon knots baked this morning.',
       foodCategory: 'Pastries',
       neighborhood: 'Navrangpura',
       weightKgPerUnit: 1.1,
@@ -153,7 +204,8 @@ export function seedMarketplaceStore(store: MarketplaceStore, now: Date): void {
       vendorName: 'GreenBasket Fresh Market',
       vendorCategory: 'Supermarket',
       title: 'Farm Rescue Produce & Berry Crate',
-      description: 'Slightly cosmetically imperfect avocados, heirloom tomatoes, spinach, and strawberries.',
+      description:
+        'Slightly cosmetically imperfect avocados, heirloom tomatoes, spinach, and strawberries.',
       foodCategory: 'Produce',
       neighborhood: 'Prahlad Nagar',
       weightKgPerUnit: 2.0,
@@ -170,63 +222,67 @@ export function seedMarketplaceStore(store: MarketplaceStore, now: Date): void {
     },
   ];
   for (const lot of lots) {
-    store.saveLot(lot);
+    if (!store.getLot(lot.id)) {
+      store.saveLot(lot);
+    }
   }
 
   const seededReservations: Reservation[] = [
     {
       id: 'res_seed_pending',
-      lotId: 'lot_biryani',
-      lotTitle: 'Chef Surplus Herb Rice & Paneer Meal Pack',
-      vendorId: 'vnd_saffron',
-      vendorName: 'Saffron Cloud Kitchen',
-      customerId: 'cust_maya',
-      customerName: 'Maya Patel',
-      units: 1,
-      unitPriceCents: 700,
-      totalPaidCents: 700,
-      savedCents: 700,
-      qrPayload: JSON.stringify({
-        app: 'SaveBite',
-        reservationId: 'res_seed_pending',
-        lotId: 'lot_biryani',
-        vendorId: 'vnd_saffron',
-        pickupCode: 'CT-7492',
-        units: 1,
-      }),
-      state: { kind: 'PendingPickup', pickupCode: 'CT-7492' },
-      createdAtIso: addMinutesIso(now, -20),
-    },
-    {
-      id: 'res_seed_collected',
       lotId: 'lot_sourdough',
       lotTitle: 'Artisan Sourdough & Croissant Surprise Box',
       vendorId: 'vnd_hearth',
       vendorName: 'Hearth & Crumb Bakery',
       customerId: 'cust_maya',
       customerName: 'Maya Patel',
-      units: 2,
+      units: 1,
       unitPriceCents: 650,
-      totalPaidCents: 1300,
-      savedCents: 1900,
+      totalPaidCents: 650,
+      savedCents: 950,
+      qrPayload: JSON.stringify({
+        app: 'SaveBite',
+        reservationId: 'res_seed_pending',
+        lotId: 'lot_sourdough',
+        vendorId: 'vnd_hearth',
+        pickupCode: 'SB-7492',
+        units: 1,
+      }),
+      state: { kind: 'PendingPickup', pickupCode: 'SB-7492' },
+      createdAtIso: addMinutesIso(now, -20),
+    },
+    {
+      id: 'res_seed_collected',
+      lotId: 'lot_biryani',
+      lotTitle: 'Chef Surplus Herb Rice & Paneer Meal Pack',
+      vendorId: 'vnd_saffron',
+      vendorName: 'Saffron Cloud Kitchen',
+      customerId: 'cust_maya',
+      customerName: 'Maya Patel',
+      units: 2,
+      unitPriceCents: 700,
+      totalPaidCents: 1400,
+      savedCents: 1400,
       qrPayload: JSON.stringify({
         app: 'SaveBite',
         reservationId: 'res_seed_collected',
-        lotId: 'lot_sourdough',
-        vendorId: 'vnd_hearth',
-        pickupCode: 'CT-3180',
+        lotId: 'lot_biryani',
+        vendorId: 'vnd_saffron',
+        pickupCode: 'SB-3180',
         units: 2,
       }),
       state: {
         kind: 'Collected',
         collectedAtIso: addMinutesIso(now, -90),
-        pickupCode: 'CT-3180',
+        pickupCode: 'SB-3180',
       },
       createdAtIso: addMinutesIso(now, -110),
     },
   ];
   for (const res of seededReservations) {
-    store.saveReservation(res);
+    if (!store.getReservation(res.id)) {
+      store.saveReservation(res);
+    }
   }
 
   const history: HistoricalSalesRecord[] = [
@@ -288,5 +344,31 @@ export function seedMarketplaceStore(store: MarketplaceStore, now: Date): void {
   ];
   for (const rec of history) {
     store.saveSalesRecord(rec);
+  }
+
+  if (store.listFeedback().length === 0) {
+    const initialFeedback: FeedbackNote[] = [
+      {
+        id: 'fb_seed_1',
+        accountId: 'acc_maya',
+        authorName: 'Maya Patel',
+        authorRole: 'Customer',
+        rating: 5,
+        comment: 'QR pickup at Hearth & Crumb took less than 30 seconds and the sourdough was fresh.',
+        createdAtIso: addMinutesIso(now, -120),
+      },
+      {
+        id: 'fb_seed_2',
+        accountId: 'acc_hearth',
+        authorName: 'Rohan Mehta (Hearth & Crumb)',
+        authorRole: 'Business',
+        rating: 5,
+        comment: 'The expiry alert and batch cut suggestion helped us trim evening pastry waste.',
+        createdAtIso: addMinutesIso(now, -60),
+      },
+    ];
+    for (const note of initialFeedback) {
+      store.saveFeedback(note);
+    }
   }
 }

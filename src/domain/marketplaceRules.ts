@@ -5,6 +5,7 @@ import {
   type DomainResult,
   type FoodCategory,
   type PickupWindow,
+  type PublicAccount,
   type Reservation,
   type SurplusLot,
   type Vendor,
@@ -25,10 +26,10 @@ export function createPickupWindow(
     return fail('INVALID_PICKUP_WINDOW', 'Pickup window timestamps must be valid ISO dates.');
   }
   if (startsAt >= endsAt) {
-    return fail('INVALID_PICKUP_WINDOW', 'Pickup window start must be strictly before its end.');
+    return fail('INVALID_PICKUP_WINDOW', 'Pickup window start must be before its end.');
   }
   if (endsAt > expiresAt) {
-    return fail('INVALID_PICKUP_WINDOW', 'Pickup window must close on or before product expiry.');
+    return fail('INVALID_PICKUP_WINDOW', 'Pickup window must close on or before expiry.');
   }
   return ok({ startsAtIso, endsAtIso, expiresAtIso });
 }
@@ -47,9 +48,6 @@ export interface CreateSurplusLotInput {
   readonly createdAtIso: string;
 }
 
-/**
- * Rule 1: Valid Pickup & Expiry Window + Discounted Price Bounds (10% - 85% off).
- */
 export function createSurplusLot(input: CreateSurplusLotInput): DomainResult<SurplusLot> {
   if (!Number.isInteger(input.initialUnits) || input.initialUnits <= 0) {
     return fail('INVALID_QUANTITY', 'Initial units must be a positive integer.');
@@ -100,9 +98,6 @@ export function createSurplusLot(input: CreateSurplusLotInput): DomainResult<Sur
   });
 }
 
-/**
- * Transitions an Available lot to Expired if current time has passed expiresAtIso.
- */
 export function syncLotExpiry(lot: SurplusLot, now: Date): SurplusLot {
   if (lot.state.kind !== 'Available') {
     return lot;
@@ -116,9 +111,19 @@ export function syncLotExpiry(lot: SurplusLot, now: Date): SurplusLot {
   return lot;
 }
 
-/**
- * Rule 2: Atomic Quantity & State Transition on Reservation.
- */
+export function assertCanManageVendor(
+  actor: PublicAccount,
+  targetVendorId: string,
+): DomainResult<void> {
+  if (actor.role === 'Admin') {
+    return ok(undefined);
+  }
+  if (actor.role === 'Business' && actor.vendorId === targetVendorId) {
+    return ok(undefined);
+  }
+  return fail('FORBIDDEN', 'Only the owning Business partner or an Admin can manage this lot.');
+}
+
 export function reserveFromLot(params: {
   lot: SurplusLot;
   customer: CustomerProfile;
@@ -136,7 +141,7 @@ export function reserveFromLot(params: {
   if (lot.state.kind !== 'Available') {
     return fail(
       'LOT_NOT_AVAILABLE',
-      `Lot cannot be reserved because its current state is ${lot.state.kind}.`,
+      `Lot cannot be reserved while in state ${lot.state.kind}.`,
     );
   }
   if (units > lot.state.remainingUnits) {
@@ -186,15 +191,16 @@ export function reserveFromLot(params: {
   return ok({ updatedLot, reservation });
 }
 
-/**
- * Rule 4: Single-Use QR Pickup Pass Verification & Loyalty Award.
- */
 export function verifyPickupReservation(params: {
   reservation: Reservation;
   lot: SurplusLot;
   customer: CustomerProfile;
   now: Date;
-}): DomainResult<{ updatedReservation: Reservation; updatedCustomer: CustomerProfile; awardedPoints: number }> {
+}): DomainResult<{
+  updatedReservation: Reservation;
+  updatedCustomer: CustomerProfile;
+  awardedPoints: number;
+}> {
   const { reservation, lot, customer, now } = params;
   if (reservation.state.kind !== 'PendingPickup') {
     return fail(
@@ -237,9 +243,6 @@ export function verifyPickupReservation(params: {
   return ok({ updatedReservation, updatedCustomer, awardedPoints });
 }
 
-/**
- * Rule 5: Cancellation Restores Stock & Reopens Lot before pickup window closes.
- */
 export function cancelReservationAndRestoreLot(params: {
   reservation: Reservation;
   lot: SurplusLot;

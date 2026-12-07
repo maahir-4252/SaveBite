@@ -1,22 +1,44 @@
 import type { MarketplaceStore } from '../../domain/ports';
 import type {
   CustomerProfile,
+  FeedbackNote,
   HistoricalSalesRecord,
   Reservation,
   SurplusLot,
+  UserAccount,
   Vendor,
 } from '../../domain/types';
 
-/**
- * Deterministic in-memory test double implementing MarketplaceStore
- * for isolated unit testing without SQLite I/O.
- */
 export class InMemoryMarketplaceStore implements MarketplaceStore {
+  private accounts = new Map<string, UserAccount>();
   private vendors = new Map<string, Vendor>();
   private lots = new Map<string, SurplusLot>();
   private reservations = new Map<string, Reservation>();
   private customers = new Map<string, CustomerProfile>();
   private history: HistoricalSalesRecord[] = [];
+  private feedback: FeedbackNote[] = [];
+
+  listAccounts(): UserAccount[] {
+    return [...this.accounts.values()];
+  }
+
+  getAccountById(accountId: string): UserAccount | undefined {
+    return this.accounts.get(accountId);
+  }
+
+  getAccountByEmail(email: string): UserAccount | undefined {
+    const normalized = email.trim().toLowerCase();
+    for (const acc of this.accounts.values()) {
+      if (acc.email.toLowerCase() === normalized) {
+        return acc;
+      }
+    }
+    return undefined;
+  }
+
+  saveAccount(account: UserAccount): void {
+    this.accounts.set(account.id, account);
+  }
 
   listVendors(): Vendor[] {
     return [...this.vendors.values()];
@@ -83,5 +105,13 @@ export class InMemoryMarketplaceStore implements MarketplaceStore {
 
   saveSalesRecord(record: HistoricalSalesRecord): void {
     this.history.push(record);
+  }
+
+  listFeedback(): FeedbackNote[] {
+    return [...this.feedback];
+  }
+
+  saveFeedback(note: FeedbackNote): void {
+    this.feedback.unshift(note);
   }
 }

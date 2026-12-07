@@ -3,11 +3,11 @@
 import React from 'react';
 import {
   AlertTriangle,
+  BarChart2,
   CheckCircle2,
   HeartHandshake,
   PlusCircle,
   QrCode,
-  Sparkles,
   TrendingDown,
 } from 'lucide-react';
 import type { MarketplaceSnapshot } from '@/application/marketplaceService';
@@ -26,7 +26,6 @@ export function BusinessDashboard({
   snapshot: MarketplaceSnapshot;
   busy: boolean;
   onPublishLot: (input: {
-    vendorId: string;
     title: string;
     description: string;
     foodCategory: FoodCategory;
@@ -41,12 +40,9 @@ export function BusinessDashboard({
   onDonateLot: (lotId: string, ngoName: string) => Promise<void>;
   onVerifyPickupCode: (code: string) => Promise<void>;
 }) {
-  const [selectedVendorId, setSelectedVendorId] = React.useState(
-    snapshot.vendors[0]?.id ?? 'vnd_hearth',
-  );
+  const vendor = snapshot.vendors[0];
   const [pickupCodeInput, setPickupCodeInput] = React.useState('');
 
-  // Publish form state
   const [title, setTitle] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [foodCategory, setFoodCategory] = React.useState<FoodCategory>('Pastries');
@@ -57,24 +53,21 @@ export function BusinessDashboard({
   const [pickupDurationMins, setPickupDurationMins] = React.useState('120');
   const [expiryBufferMins, setExpiryBufferMins] = React.useState('30');
 
-  const vendorLots = snapshot.lots.filter(l => l.vendorId === selectedVendorId);
-  const vendorAlerts = snapshot.alerts.filter(a => a.vendorId === selectedVendorId);
+  if (!vendor) return null;
+
+  const vendorLots = snapshot.lots;
+  const vendorAlerts = snapshot.alerts;
   const vendorPendingPickups = snapshot.reservations.filter(
-    r => r.vendorId === selectedVendorId && r.state.kind === 'PendingPickup',
+    r => r.state.kind === 'PendingPickup',
   );
 
   const vendorRevenueCents = snapshot.reservations
-    .filter(
-      r =>
-        r.vendorId === selectedVendorId &&
-        (r.state.kind === 'Collected' || r.state.kind === 'PendingPickup'),
-    )
+    .filter(r => r.state.kind === 'Collected' || r.state.kind === 'PendingPickup')
     .reduce((sum, r) => sum + r.totalPaidCents, 0);
 
   async function handlePublish(e: React.FormEvent) {
     e.preventDefault();
     await onPublishLot({
-      vendorId: selectedVendorId,
       title,
       description,
       foodCategory,
@@ -91,24 +84,15 @@ export function BusinessDashboard({
 
   return (
     <div className="space-y-8">
-      {/* Vendor Selector + Business KPIs */}
       <section className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5 sm:flex-row sm:items-center">
         <div>
-          <label htmlFor="vendor-select" className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Active Business Partner
-          </label>
-          <select
-            id="vendor-select"
-            value={selectedVendorId}
-            onChange={e => setSelectedVendorId(e.target.value)}
-            className="mt-1 block rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm font-semibold text-zinc-900"
-          >
-            {snapshot.vendors.map(v => (
-              <option key={v.id} value={v.id}>
-                {v.name} ({v.category} • {v.neighborhood})
-              </option>
-            ))}
-          </select>
+          <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+            Business Partner Workspace
+          </div>
+          <h2 className="mt-1 text-xl font-bold text-zinc-900">{vendor.name}</h2>
+          <p className="text-xs text-zinc-500">
+            {vendor.category} • {vendor.neighborhood}
+          </p>
         </div>
 
         <div className="flex flex-wrap gap-6">
@@ -127,7 +111,6 @@ export function BusinessDashboard({
         </div>
       </section>
 
-      {/* Expiry Alerts */}
       {vendorAlerts.length > 0 && (
         <section className="space-y-2">
           {vendorAlerts.map(alert => (
@@ -146,28 +129,27 @@ export function BusinessDashboard({
                 </span>
               </div>
               <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-semibold">
-                AI Action: {alert.recommendedAction}
+                Recommended: {alert.recommendedAction}
               </span>
             </div>
           ))}
         </section>
       )}
 
-      {/* QR Pickup Counter Verification + Publish Surplus Lot */}
       <section className="grid gap-6 lg:grid-cols-5">
         <div className="rounded-2xl border border-zinc-200 bg-white p-5 lg:col-span-2">
           <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-900">
-            <QrCode className="h-4 w-4 text-emerald-700" /> Counter QR Pickup Verification
+            <QrCode className="h-4 w-4 text-emerald-700" /> Counter QR Verification
           </h3>
           <p className="mt-1 text-xs text-zinc-500">
-            Enter or click a pending pickup pass code to complete handoff and award customer loyalty points.
+            Enter or select a pending pickup code to complete handoff and award customer points.
           </p>
           <div className="mt-4 flex gap-2">
             <input
               type="text"
               value={pickupCodeInput}
               onChange={e => setPickupCodeInput(e.target.value)}
-              placeholder="e.g. CT-7492"
+              placeholder="e.g. SB-7492"
               className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 font-mono text-sm uppercase outline-none focus:border-emerald-700"
             />
             <button
@@ -184,7 +166,7 @@ export function BusinessDashboard({
 
           <div className="mt-4 space-y-2">
             <div className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-              Pending Passes for This Store
+              Pending Passes for {vendor.name}
             </div>
             {vendorPendingPickups.length === 0 ? (
               <p className="text-xs text-zinc-500">No pending pickups right now.</p>
@@ -212,7 +194,7 @@ export function BusinessDashboard({
                       }
                       className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-900 hover:bg-emerald-200"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Scan
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Verify
                     </button>
                   )}
                 </div>
@@ -330,82 +312,88 @@ export function BusinessDashboard({
         </form>
       </section>
 
-      {/* AI Demand Forecast, Dynamic Pricing, Sell-vs-Donate & Production Advice */}
       <section className="space-y-4">
         <h3 className="flex items-center gap-2 text-lg font-semibold text-zinc-900">
-          <Sparkles className="h-5 w-5 text-amber-600" /> AI Surplus Forecast, Dynamic Pricing & Sell-vs-Donate Advisor
+          <BarChart2 className="h-5 w-5 text-amber-600" /> Demand Forecast, Dynamic Pricing & Sell-vs-Donate Guidance
         </h3>
-        <div className="grid gap-4 md:grid-cols-2">
-          {vendorLots.map(lot => {
-            const pct = discountPct(lot.originalPriceCents, lot.discountedPriceCents);
-            const isAvailable = lot.state.kind === 'Available';
-            const remaining = lot.state.kind === 'Available' ? lot.state.remainingUnits : 0;
+        {vendorLots.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-6 text-sm text-zinc-500">
+            No surplus lots listed yet for {vendor.name}. Use the form above to publish your first lot.
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {vendorLots.map(lot => {
+              const pct = discountPct(lot.originalPriceCents, lot.discountedPriceCents);
+              const isAvailable = lot.state.kind === 'Available';
+              const remaining = lot.state.kind === 'Available' ? lot.state.remainingUnits : 0;
 
-            return (
-              <div key={lot.id} className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h4 className="text-base font-semibold text-zinc-900">{lot.title}</h4>
-                    <div className="text-xs text-zinc-500">
-                      State: <strong>{lot.state.kind}</strong>
-                      {isAvailable ? ` (${remaining}/${lot.initialUnits} units left)` : ''} • Current:{' '}
-                      {formatMoney(lot.discountedPriceCents)} (-{pct}%)
+              return (
+                <div key={lot.id} className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h4 className="text-base font-semibold text-zinc-900">{lot.title}</h4>
+                      <div className="text-xs text-zinc-500">
+                        State: <strong>{lot.state.kind}</strong>
+                        {isAvailable ? ` (${remaining}/${lot.initialUnits} units left)` : ''} • Current:{' '}
+                        {formatMoney(lot.discountedPriceCents)} (-{pct}%)
+                      </div>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        lot.forecast.action === 'DonateToPartner'
+                          ? 'bg-rose-100 text-rose-800'
+                          : lot.forecast.action === 'FlashMarkdown'
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-emerald-100 text-emerald-900'
+                      }`}
+                    >
+                      {lot.forecast.action}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-700">
+                    <div>
+                      <strong>Demand vs Surplus Forecast:</strong> Est. {lot.forecast.predictedDemandUnits} units
+                      demand before expiry • {lot.forecast.predictedSurplusUnits} predicted unsold
+                    </div>
+                    <div>
+                      <strong>Suggested Price & Window:</strong> {lot.forecast.recommendedDiscountPercent}% off (
+                      {formatMoney(lot.forecast.recommendedPriceCents)}) • Window:{' '}
+                      <LocalTime iso={lot.pickupWindow.startsAtIso} />–
+                      <LocalTime iso={lot.pickupWindow.endsAtIso} />
+                    </div>
+                    <div>
+                      <strong>Reasoning:</strong> {lot.forecast.reasoning}
+                    </div>
+                    <div>
+                      <strong>Production Guidance:</strong> {lot.forecast.productionSuggestion}
                     </div>
                   </div>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      lot.forecast.action === 'DonateToPartner'
-                        ? 'bg-rose-100 text-rose-800'
-                        : lot.forecast.action === 'FlashMarkdown'
-                          ? 'bg-amber-100 text-amber-900'
-                          : 'bg-emerald-100 text-emerald-900'
-                    }`}
-                  >
-                    {lot.forecast.action}
-                  </span>
-                </div>
 
-                <div className="rounded-xl bg-zinc-50 p-3 text-xs text-zinc-700 space-y-1">
-                  <div>
-                    <strong>Demand vs Surplus Forecast:</strong> Est. {lot.forecast.predictedDemandUnits} units
-                    demand before expiry • {lot.forecast.predictedSurplusUnits} predicted unsold
-                  </div>
-                  <div>
-                    <strong>Optimal Discount & Window:</strong> {lot.forecast.recommendedDiscountPercent}% off (
-                    {formatMoney(lot.forecast.recommendedPriceCents)}) • Best window:{' '}
-                    <LocalTime iso={lot.pickupWindow.startsAtIso} />–<LocalTime iso={lot.pickupWindow.endsAtIso} />
-                  </div>
-                  <div>
-                    <strong>Reasoning:</strong> {lot.forecast.reasoning}
-                  </div>
-                  <div>
-                    <strong>Production Suggestion:</strong> {lot.forecast.productionSuggestion}
-                  </div>
+                  {isAvailable && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        disabled={busy || lot.discountedPriceCents === lot.forecast.recommendedPriceCents}
+                        onClick={() => onApplyRecommendedPrice(lot.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-40"
+                      >
+                        <TrendingDown className="h-3.5 w-3.5" /> Apply Suggested Price (
+                        {formatMoney(lot.forecast.recommendedPriceCents)})
+                      </button>
+                      <button
+                        disabled={busy}
+                        onClick={() => onDonateLot(lot.id, 'City Harvest Pantry')}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+                      >
+                        <HeartHandshake className="h-3.5 w-3.5" /> Donate to NGO
+                      </button>
+                    </div>
+                  )}
                 </div>
-
-                {isAvailable && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      disabled={busy || lot.discountedPriceCents === lot.forecast.recommendedPriceCents}
-                      onClick={() => onApplyRecommendedPrice(lot.id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-40"
-                    >
-                      <TrendingDown className="h-3.5 w-3.5" /> Apply AI Price (
-                      {formatMoney(lot.forecast.recommendedPriceCents)})
-                    </button>
-                    <button
-                      disabled={busy}
-                      onClick={() => onDonateLot(lot.id, 'City Harvest Pantry')}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
-                    >
-                      <HeartHandshake className="h-3.5 w-3.5" /> Donate to NGO
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );

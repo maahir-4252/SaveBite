@@ -1,24 +1,28 @@
 import type {
   CustomerProfile,
+  FeedbackNote,
   HistoricalSalesRecord,
   Reservation,
   SurplusLot,
+  UserAccount,
   Vendor,
 } from './types';
 
-/**
- * Clock abstraction owned by the domain so time-dependent expiry, pricing,
- * and cancellation rules are deterministic under unit tests.
- */
 export interface Clock {
   now(): Date;
 }
 
-/**
- * Persistence boundary owned by the domain (Dependency Inversion Principle).
- * Production uses SQLite; unit tests swap in an InMemoryMarketplaceStore.
- */
+export interface PasswordHasher {
+  hash(plain: string): string;
+  verify(plain: string, storedHash: string): boolean;
+}
+
 export interface MarketplaceStore {
+  listAccounts(): UserAccount[];
+  getAccountById(accountId: string): UserAccount | undefined;
+  getAccountByEmail(email: string): UserAccount | undefined;
+  saveAccount(account: UserAccount): void;
+
   listVendors(): Vendor[];
   getVendor(vendorId: string): Vendor | undefined;
   saveVendor(vendor: Vendor): void;
@@ -37,4 +41,7 @@ export interface MarketplaceStore {
 
   listSalesHistory(vendorId?: string): HistoricalSalesRecord[];
   saveSalesRecord(record: HistoricalSalesRecord): void;
+
+  listFeedback(): FeedbackNote[];
+  saveFeedback(note: FeedbackNote): void;
 }

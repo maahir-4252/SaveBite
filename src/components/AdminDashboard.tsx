@@ -1,16 +1,16 @@
 'use client';
 
 import React from 'react';
-import { BarChart3, Leaf, ShieldCheck, Store, Utensils } from 'lucide-react';
+import { BarChart3, Leaf, MessageSquare, ShieldCheck, Store, Users, Utensils } from 'lucide-react';
 import type { MarketplaceSnapshot } from '@/application/marketplaceService';
+import { LocalTime } from './LocalTime';
 import { formatMoney } from './format';
 
 export function AdminDashboard({ snapshot }: { snapshot: MarketplaceSnapshot }) {
-  const { metrics, vendors, lots, reservations, alerts } = snapshot;
+  const { metrics, vendors, lots, reservations, alerts, accounts, feedback } = snapshot;
 
   return (
     <div className="space-y-8">
-      {/* Platform KPI Cards */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-zinc-200 bg-white p-5">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
@@ -42,14 +42,17 @@ export function AdminDashboard({ snapshot }: { snapshot: MarketplaceSnapshot }) 
 
         <div className="rounded-2xl border border-zinc-200 bg-white p-5">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            <ShieldCheck className="h-4 w-4 text-sky-700" /> Active Lots & Alerts
+            <ShieldCheck className="h-4 w-4 text-sky-700" /> Active Lots & Users
           </div>
-          <p className="mt-2 text-3xl font-bold text-zinc-900">{metrics.activeAvailableLots}</p>
-          <p className="mt-1 text-xs text-zinc-500">{alerts.length} expiry alerts active now</p>
+          <p className="mt-2 text-3xl font-bold text-zinc-900">
+            {metrics.activeAvailableLots} / {accounts.length}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {alerts.length} expiry alerts • {accounts.length} registered users
+          </p>
         </div>
       </section>
 
-      {/* Vendor Breakdown */}
       <section className="rounded-2xl border border-zinc-200 bg-white p-5">
         <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-900">
           <Store className="h-4 w-4 text-emerald-700" /> Business Partner Performance
@@ -92,7 +95,55 @@ export function AdminDashboard({ snapshot }: { snapshot: MarketplaceSnapshot }) 
         </div>
       </section>
 
-      {/* Platform Audit Log */}
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+          <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-900">
+            <Users className="h-4 w-4 text-emerald-700" /> Registered Users ({accounts.length})
+          </h3>
+          <div className="mt-3 space-y-2">
+            {accounts.map(acc => (
+              <div
+                key={acc.id}
+                className="flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50 px-3.5 py-2.5 text-xs"
+              >
+                <div>
+                  <div className="font-semibold text-zinc-900">{acc.name}</div>
+                  <div className="text-zinc-500">{acc.email}</div>
+                </div>
+                <span className="rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 font-semibold text-zinc-700">
+                  {acc.role}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+          <h3 className="flex items-center gap-2 text-base font-semibold text-zinc-900">
+            <MessageSquare className="h-4 w-4 text-amber-600" /> User Feedback Log ({feedback.length})
+          </h3>
+          <div className="mt-3 space-y-2">
+            {feedback.map(note => (
+              <div
+                key={note.id}
+                className="rounded-xl border border-zinc-100 bg-zinc-50 px-3.5 py-2.5 text-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-zinc-900">
+                    {note.authorName} ({note.authorRole})
+                  </span>
+                  <span className="font-bold text-amber-700">{note.rating}/5</span>
+                </div>
+                <p className="mt-1 text-zinc-700">{note.comment}</p>
+                <div className="mt-1 text-[11px] text-zinc-400">
+                  <LocalTime iso={note.createdAtIso} mode="datetime" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section className="rounded-2xl border border-zinc-200 bg-white p-5">
         <h3 className="text-base font-semibold text-zinc-900">
           Reservation & Pickup Audit Stream ({reservations.length})
@@ -109,7 +160,7 @@ export function AdminDashboard({ snapshot }: { snapshot: MarketplaceSnapshot }) 
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-semibold text-emerald-800">{formatMoney(res.totalPaidCents)}</span>
-                <span className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-zinc-700 border border-zinc-200">
+                <span className="rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 font-semibold text-zinc-700">
                   {res.state.kind}
                 </span>
               </div>

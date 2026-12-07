@@ -1,8 +1,12 @@
+import { requireAuthenticatedAccount } from '@/adapters/http/authGuard';
 import { fromDomainResult, parseJsonBody } from '@/adapters/http/respond';
 import { getMarketplaceOperations } from '@/adapters/sqlite/runtime';
 import { publishLotInputSchema } from '@/adapters/zod/parsers';
 
 export async function POST(request: Request) {
+  const auth = await requireAuthenticatedAccount();
+  if (!auth.ok) return auth.response;
+
   const parsed = await parseJsonBody(request, publishLotInputSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -13,7 +17,7 @@ export async function POST(request: Request) {
   const expiresAt = new Date(endsAt.getTime() + d.expiryBufferMins * 60_000);
 
   const ops = getMarketplaceOperations();
-  const result = ops.publishLot({
+  const result = ops.publishLot(auth.account, {
     vendorId: d.vendorId,
     title: d.title,
     description: d.description,

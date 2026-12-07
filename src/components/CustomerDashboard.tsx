@@ -32,6 +32,9 @@ export function CustomerDashboard({
   const [selectedCategory, setSelectedCategory] = React.useState<'All' | FoodCategory>('All');
   const [unitsByLot, setUnitsByLot] = React.useState<Record<string, number>>({});
 
+  const customer = snapshot.customer;
+  if (!customer) return null;
+
   const filteredLots = snapshot.lots.filter(lot => {
     if (selectedCategory !== 'All' && lot.foodCategory !== selectedCategory) return false;
     if (query.trim()) {
@@ -50,20 +53,19 @@ export function CustomerDashboard({
 
   return (
     <div className="space-y-8">
-      {/* Customer Loyalty & Personalized Header */}
       <section className="grid gap-4 md:grid-cols-4">
         <div className="rounded-2xl border border-emerald-200 bg-emerald-900 p-5 text-white md:col-span-2">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-3 py-1 text-xs font-medium text-emerald-100">
-              <Sparkles className="h-3.5 w-3.5" /> Personalized Rescue Feed
+              <Sparkles className="h-3.5 w-3.5" /> Recommended For You
             </span>
             <span className="text-xs text-emerald-200">
-              Prefers: {snapshot.customer.preferredCategories.join(', ')}
+              Prefers: {customer.preferredCategories.join(', ')}
             </span>
           </div>
-          <h2 className="mt-3 text-xl font-semibold">Welcome back, {snapshot.customer.name}</h2>
+          <h2 className="mt-3 text-xl font-semibold">Welcome back, {customer.name}</h2>
           <p className="mt-1 text-sm text-emerald-100">
-            Deals near you are ranked by your food preferences, discount depth, and urgency before closing.
+            Surplus lots are ranked by your food preferences, discount depth, and pickup urgency.
           </p>
         </div>
 
@@ -71,7 +73,7 @@ export function CustomerDashboard({
           <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
             <Award className="h-4 w-4 text-amber-600" /> Loyalty Points
           </div>
-          <p className="mt-2 text-3xl font-bold text-zinc-900">{snapshot.customer.pointsBalance}</p>
+          <p className="mt-2 text-3xl font-bold text-zinc-900">{customer.pointsBalance}</p>
           <p className="mt-1 text-xs text-zinc-500">10 pts per $1 saved + 25 rescue bonus</p>
         </div>
 
@@ -79,14 +81,13 @@ export function CustomerDashboard({
           <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
             <ShoppingBag className="h-4 w-4 text-emerald-700" /> Personal Impact
           </div>
-          <p className="mt-2 text-3xl font-bold text-zinc-900">{snapshot.customer.mealsRescued} meals</p>
-          <p className="mt-1 text-xs text-zinc-500">{snapshot.customer.co2SavedKg} kg CO₂ avoided</p>
+          <p className="mt-2 text-3xl font-bold text-zinc-900">{customer.mealsRescued} meals</p>
+          <p className="mt-1 text-xs text-zinc-500">{customer.co2SavedKg} kg CO₂ avoided</p>
         </div>
       </section>
 
-      {/* Search & Category Filter */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md">
+        <div className="relative max-w-md flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input
             type="text"
@@ -113,7 +114,6 @@ export function CustomerDashboard({
         </div>
       </section>
 
-      {/* Surplus Lots Grid */}
       <section>
         <h3 className="mb-3 text-lg font-semibold text-zinc-900">
           Nearby Surplus Lots ({filteredLots.length})
@@ -216,7 +216,6 @@ export function CustomerDashboard({
         </div>
       </section>
 
-      {/* Active QR Pickup Passes + Loyalty Ledger */}
       <section className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-zinc-200 bg-white p-5">
           <h3 className="text-base font-semibold text-zinc-900">
@@ -227,7 +226,9 @@ export function CustomerDashboard({
           </p>
           <div className="mt-4 space-y-3">
             {activePasses.length === 0 ? (
-              <p className="text-sm text-zinc-500">No active pickup passes yet — reserve a surplus lot above.</p>
+              <p className="text-sm text-zinc-500">
+                No active pickup passes yet — reserve a surplus lot above.
+              </p>
             ) : (
               activePasses.map(res => (
                 <div
@@ -277,25 +278,29 @@ export function CustomerDashboard({
         <div className="rounded-2xl border border-zinc-200 bg-white p-5">
           <h3 className="text-base font-semibold text-zinc-900">Loyalty Rewards Ledger</h3>
           <p className="mt-0.5 text-xs text-zinc-500">
-            Points are awarded automatically when your QR pass is scanned at pickup.
+            Points are awarded automatically when your QR pass is verified at pickup.
           </p>
           <div className="mt-4 space-y-2.5">
-            {snapshot.customer.ledger.map(entry => (
-              <div
-                key={entry.id}
-                className="flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50 px-3.5 py-2.5"
-              >
-                <div>
-                  <div className="text-sm font-medium text-zinc-900">{entry.reason}</div>
-                  <div className="text-xs text-zinc-500">
-                    <LocalTime iso={entry.createdAtIso} mode="datetime" />
+            {customer.ledger.length === 0 ? (
+              <p className="text-sm text-zinc-500">Complete your first pickup to earn rescue points.</p>
+            ) : (
+              customer.ledger.map(entry => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50 px-3.5 py-2.5"
+                >
+                  <div>
+                    <div className="text-sm font-medium text-zinc-900">{entry.reason}</div>
+                    <div className="text-xs text-zinc-500">
+                      <LocalTime iso={entry.createdAtIso} mode="datetime" />
+                    </div>
                   </div>
+                  <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
+                    +{entry.pointsDelta} pts
+                  </span>
                 </div>
-                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
-                  +{entry.pointsDelta} pts
-                </span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </section>

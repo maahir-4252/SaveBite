@@ -12,6 +12,36 @@ export type FoodCategory =
   | 'Groceries'
   | 'Beverages';
 
+export type AccountRole = 'Customer' | 'Business' | 'Admin';
+
+interface AccountBase {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly passwordHash: string;
+  readonly createdAtIso: string;
+}
+
+export type UserAccount =
+  | (AccountBase & { readonly role: 'Customer'; readonly customerId: string })
+  | (AccountBase & { readonly role: 'Business'; readonly vendorId: string })
+  | (AccountBase & { readonly role: 'Admin' });
+
+export type PublicAccount =
+  | Omit<Extract<UserAccount, { role: 'Customer' }>, 'passwordHash'>
+  | Omit<Extract<UserAccount, { role: 'Business' }>, 'passwordHash'>
+  | Omit<Extract<UserAccount, { role: 'Admin' }>, 'passwordHash'>;
+
+export interface FeedbackNote {
+  readonly id: string;
+  readonly accountId: string;
+  readonly authorName: string;
+  readonly authorRole: AccountRole;
+  readonly rating: number;
+  readonly comment: string;
+  readonly createdAtIso: string;
+}
+
 export interface Vendor {
   readonly id: string;
   readonly name: string;
@@ -28,10 +58,6 @@ export interface PickupWindow {
   readonly expiresAtIso: string;
 }
 
-/**
- * Discriminated union making illegal lot states unrepresentable:
- * remainingUnits exists only while Available; ngoName exists only when Donated.
- */
 export type ListingState =
   | { readonly kind: 'Available'; readonly remainingUnits: number }
   | { readonly kind: 'SoldOut' }
@@ -155,7 +181,10 @@ export type DomainErrorCode =
   | 'INSUFFICIENT_UNITS'
   | 'RESERVATION_NOT_PENDING'
   | 'CANCELLATION_WINDOW_CLOSED'
-  | 'ALREADY_DONATED_OR_SOLD';
+  | 'ALREADY_DONATED_OR_SOLD'
+  | 'EMAIL_TAKEN'
+  | 'INVALID_CREDENTIALS'
+  | 'FORBIDDEN';
 
 export interface DomainError {
   readonly code: DomainErrorCode;
@@ -172,4 +201,9 @@ export function ok<T>(value: T): DomainResult<T> {
 
 export function fail<T>(code: DomainErrorCode, message: string): DomainResult<T> {
   return { ok: false, error: { code, message } };
+}
+
+export function toPublicAccount(account: UserAccount): PublicAccount {
+  const { passwordHash: _ignored, ...rest } = account;
+  return rest;
 }
