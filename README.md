@@ -1,6 +1,6 @@
 # Save Bite — Smart Surplus-Food Marketplace
 
-> **Live URL:** `https://vercel.com/maahir-4252/save__bite` *(replace with your final `.vercel.app` production URL from Vercel Overview)*
+> **Live URL:** https://savebite-iota.vercel.app
 
 Save Bite connects bakeries, restaurants, cafés, supermarkets, and cloud kitchens with nearby customers to rescue surplus food before closing time. It includes role-based user accounts (`Customer`, `Business`, `Admin`), dynamic markdown pricing, demand & expiry forecasting, sell-vs-donate guidance, single-use QR pickup passes, loyalty rewards, and user feedback tracking.
 

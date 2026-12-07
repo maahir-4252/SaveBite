@@ -1,10 +1,22 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'Save Bite — Smart Surplus-Food Marketplace',
   description:
-    'Reduce food waste and recover revenue with dynamic pricing, surplus forecasting, QR pickup, and sell-vs-donate guidance.',
+    'Rescue fresh end-of-day surplus food with dynamic pricing, expiry alerts, QR pickup passes, and NGO donation guidance.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
 };
 
 export default function RootLayout({
@@ -13,8 +25,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+    <html lang="en" className={plusJakarta.className}>
+      <body className="min-h-screen bg-[#f7f5f0] text-zinc-900 antialiased">{children}</body>
     </html>
   );
 }

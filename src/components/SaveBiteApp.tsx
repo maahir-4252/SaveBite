@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Clock3, LogOut, MessageSquarePlus, RefreshCw } from 'lucide-react';
+import { Clock3, Leaf, LogOut, MessageSquarePlus, RefreshCw } from 'lucide-react';
 import type { MarketplaceSnapshot } from '@/application/marketplaceService';
 import type { FoodCategory } from '@/domain/types';
 import { AdminDashboard } from './AdminDashboard';
@@ -73,64 +73,84 @@ export function SaveBiteApp({
   const { currentAccount } = snapshot;
 
   return (
-    <div className="min-h-screen bg-[#faf9f6]">
-      <header className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-800 text-white">
+    <div className="min-h-screen bg-[#f7f5f0]">
+      <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-900 text-white shadow-2xs">
               <Clock3 className="h-5 w-5" />
             </div>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight text-zinc-900">Save Bite</h1>
-              <p className="text-xs text-zinc-500">Smart Surplus-Food Marketplace</p>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-base font-extrabold tracking-tight text-zinc-950 sm:text-lg">
+                  Save Bite
+                </h1>
+                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-bold text-zinc-700 sm:hidden">
+                  {currentAccount.role}
+                </span>
+              </div>
+              <p className="hidden text-xs text-zinc-500 sm:block">Smart Surplus-Food Marketplace</p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
-            <span className="hidden rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-800 sm:inline-flex">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-bold text-emerald-900 md:inline-flex">
+              <Leaf className="h-3.5 w-3.5 text-emerald-700" />
               {snapshot.metrics.totalFoodSavedKg} kg saved •{' '}
               {formatMoney(snapshot.metrics.totalRevenueRecoveredCents)} recovered
             </span>
-            <span className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 font-semibold text-zinc-800">
+            <span className="hidden max-w-[220px] truncate rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1.5 font-semibold text-zinc-800 sm:inline-block">
               {currentAccount.name} ({currentAccount.role})
             </span>
             {currentAccount.role !== 'Admin' && (
               <button
                 onClick={() => setShowFeedback(v => !v)}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 font-medium text-zinc-700 hover:bg-zinc-50"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 font-semibold text-zinc-700 transition hover:bg-zinc-50 sm:px-3"
               >
-                <MessageSquarePlus className="h-3.5 w-3.5" /> Feedback
+                <MessageSquarePlus className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Feedback</span>
               </button>
             )}
             <button
               onClick={() => refreshSnapshot()}
               title="Refresh data"
-              className="rounded-lg border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-50"
+              aria-label="Refresh data"
+              className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50"
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </button>
             <button
               disabled={busy}
               onClick={handleLogout}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 font-semibold text-zinc-700 hover:bg-zinc-50"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 font-semibold text-zinc-700 transition hover:bg-zinc-50 sm:px-3"
             >
-              <LogOut className="h-3.5 w-3.5" /> Sign Out
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
             </button>
           </div>
         </div>
+
+        {/* Mobile impact & identity sub-bar */}
+        <div className="flex items-center justify-between gap-2 border-t border-zinc-100 bg-emerald-950/[0.03] px-4 py-1.5 text-[11px] font-semibold text-emerald-950 md:hidden">
+          <span className="truncate text-zinc-600">{currentAccount.name}</span>
+          <span className="shrink-0 text-emerald-800">
+            {snapshot.metrics.totalFoodSavedKg} kg saved •{' '}
+            {formatMoney(snapshot.metrics.totalRevenueRecoveredCents)} recovered
+          </span>
+        </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-7">
         {banner && (
           <div
-            className={`mb-5 flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
+            className={`mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm font-medium shadow-2xs ${
               banner.kind === 'ok'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
                 : 'border-rose-200 bg-rose-50 text-rose-900'
             }`}
           >
             <span>{banner.text}</span>
-            <button onClick={() => setBanner(null)} className="text-xs font-semibold underline">
+            <button onClick={() => setBanner(null)} className="text-xs font-bold underline">
               Dismiss
             </button>
           </div>
@@ -144,13 +164,13 @@ export function SaveBiteApp({
               setComment('');
               setShowFeedback(false);
             }}
-            className="mb-6 flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:flex-row sm:items-center"
+            className="mb-6 flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
           >
             <select
               aria-label="Rating"
               value={rating}
               onChange={e => setRating(Number(e.target.value))}
-              className="rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold"
+              className="min-h-[42px] rounded-xl border border-zinc-200 px-3 py-2 text-xs font-bold"
             >
               {[5, 4, 3, 2, 1].map(r => (
                 <option key={r} value={r}>
@@ -164,14 +184,14 @@ export function SaveBiteApp({
               value={comment}
               onChange={e => setComment(e.target.value)}
               placeholder="Share feedback on pricing, pickup experience, or listings..."
-              className="flex-1 rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+              className="min-h-[42px] flex-1 rounded-xl border border-zinc-200 px-3.5 py-2 text-sm outline-none focus:border-emerald-700"
             />
             <button
               type="submit"
               disabled={busy}
-              className="rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+              className="min-h-[42px] rounded-xl bg-emerald-900 px-5 py-2 text-xs font-bold text-white transition hover:bg-emerald-950"
             >
-              Submit
+              Submit Feedback
             </button>
           </form>
         )}
